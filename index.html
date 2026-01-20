@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+    <title>RentGO – Аренда транспорта</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #D6242F;
+            --bg-dark: #000000;
+            --card-bg: #111111;
+            --border: #1F1F1F;
+            --text-main: #FFFFFF;
+            --text-sec: #999999;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior-y: contain;
+        }
+        .text-accent { color: var(--accent); }
+        .bg-accent { background-color: var(--accent); }
+        
+        .nav-active { color: var(--accent) !important; }
+        
+        /* Bottom Nav Styling based on screenshot */
+        .bottom-nav {
+            background: rgba(10, 10, 10, 0.95);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        
+        .plus-button {
+            background: var(--accent);
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(214, 36, 47, 0.4);
+            transition: transform 0.1s;
+        }
+        .plus-button:active { transform: scale(0.9); }
+
+        .category-pill {
+            background: #111111;
+            border: 1px solid #1F1F1F;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .category-pill.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        .listing-card {
+            background: #0A0A0A;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            border: 1px solid #161616;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(0,0,0,0.9);
+            padding: 20px;
+            align-items: flex-end;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: #111111;
+            width: 100%;
+            border-radius: 24px 24px 0 0;
+            padding: 24px;
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .modal.active .modal-content { transform: translateY(0); }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen relative">
+
+    <!-- Views -->
+    <div id="view-main" class="view pb-32">
+        <header class="p-5 flex items-center justify-between sticky top-0 bg-black/80 backdrop-blur-lg z-50">
+            <span class="font-black text-2xl tracking-tighter italic text-accent">РентГо</span>
+            <div class="flex items-center gap-3">
+                <div class="text-[10px] text-right">
+                    <div class="text-gray-500 font-bold uppercase tracking-widest">Москва</div>
+                    <div class="font-bold text-white flex items-center gap-1">Центр <i class="fas fa-chevron-down text-[8px] text-accent"></i></div>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-[#111] border border-[#1F1F1F] flex items-center justify-center">
+                    <i class="fas fa-user text-sm text-gray-400"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="px-5">
+            <h1 class="text-3xl font-extrabold mb-2 tracking-tight">Аренда <span class="text-accent">транспорта</span></h1>
+            <p class="text-gray-500 text-sm mb-6">Городские поездки в одно касание</p>
+
+            <!-- Search -->
+            <div class="relative mb-6">
+                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"></i>
+                <input type="text" id="search-input" placeholder="Поиск транспорта..." 
+                    class="w-full bg-[#111] border border-[#1F1F1F] rounded-2xl py-4 pl-12 pr-4 text-sm focus:outline-none focus:border-accent transition-all">
+            </div>
+
+            <!-- Categories -->
+            <div class="flex gap-2 overflow-x-auto hide-scroll mb-8" id="category-filters">
+                <button class="category-pill active px-6 py-3 rounded-2xl text-sm font-bold" data-type="Все">Все</button>
+                <button class="category-pill text-gray-400 px-6 py-3 rounded-2xl text-sm font-bold" data-type="Автобус">Автобусы</button>
+                <button class="category-pill text-gray-400 px-6 py-3 rounded-2xl text-sm font-bold" data-type="Трамвай">Трамваи</button>
+                <button class="category-pill text-gray-400 px-6 py-3 rounded-2xl text-sm font-bold" data-type="Электробус">Электробусы</button>
+            </div>
+
+            <div id="listings-container"></div>
+        </div>
+    </div>
+
+    <div id="view-favorites" class="view hidden p-5 pb-32">
+        <h1 class="text-3xl font-extrabold mb-6">Избранное</h1>
+        <div id="favorites-container"></div>
+    </div>
+
+    <div id="view-menu" class="view hidden p-5 pb-32">
+        <h1 class="text-3xl font-extrabold mb-8">Меню</h1>
+        <div class="space-y-3">
+            <div class="bg-[#111] p-5 rounded-2xl border border-[#1F1F1F] flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center text-accent">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold">Александр К.</div>
+                        <div class="text-xs text-gray-500">Подтвержденный профиль</div>
+                    </div>
+                </div>
+                <i class="fas fa-chevron-right text-gray-700"></i>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-[#111] p-5 rounded-2xl border border-[#1F1F1F]">
+                    <i class="fas fa-wallet text-accent mb-3 text-xl"></i>
+                    <div class="font-bold">Кошелек</div>
+                    <div class="text-xs text-gray-500">0.00 ₽</div>
+                </div>
+                <div class="bg-[#111] p-5 rounded-2xl border border-[#1F1F1F]">
+                    <i class="fas fa-shield-heart text-accent mb-3 text-xl"></i>
+                    <div class="font-bold">Помощь</div>
+                    <div class="text-xs text-gray-500">24/7 поддержка</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Modal -->
+    <div class="modal" id="create-modal" onclick="if(event.target==this) closeCreateModal()">
+        <div class="modal-content">
+            <div class="w-12 h-1.5 bg-gray-800 rounded-full mx-auto mb-6"></div>
+            <h3 class="text-2xl font-extrabold mb-6">Сдать транспорт</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-500 uppercase mb-2 block">Название модели</label>
+                    <input type="text" id="new-title" placeholder="Например: ЛиАЗ-5292" class="w-full bg-black border border-[#1F1F1F] rounded-xl p-4 text-sm focus:border-accent outline-none">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-500 uppercase mb-2 block">Цена в день</label>
+                    <input type="number" id="new-price" placeholder="45000" class="w-full bg-black border border-[#1F1F1F] rounded-xl p-4 text-sm focus:border-accent outline-none">
+                </div>
+                <button class="w-full bg-accent py-4 rounded-2xl font-bold text-lg shadow-lg" onclick="handleCreate()">Опубликовать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Nav -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bottom-nav flex justify-between items-end px-6 py-3 z-[1000]">
+        <div class="flex flex-col items-center gap-1 nav-btn nav-active cursor-pointer" onclick="switchView('main')">
+            <i class="fas fa-house text-xl"></i>
+            <span class="text-[10px] font-bold">Главная</span>
+        </div>
+        <div class="flex flex-col items-center gap-1 nav-btn text-gray-500 cursor-pointer" onclick="switchView('favorites')">
+            <i class="fas fa-heart text-xl"></i>
+            <span class="text-[10px] font-bold">Избранное</span>
+        </div>
+        <div class="flex flex-col items-center mb-1">
+            <div class="plus-button cursor-pointer" onclick="openCreateModal()">
+                <i class="fas fa-plus text-white text-xl"></i>
+            </div>
+            <span class="text-[10px] font-bold text-gray-500 mt-1">Сдать</span>
+        </div>
+        <div class="flex flex-col items-center gap-1 nav-btn text-gray-500 cursor-pointer" onclick="switchView('menu')">
+            <i class="fas fa-gear text-xl"></i>
+            <span class="text-[10px] font-bold">Меню</span>
+        </div>
+    </div>
+
+    <script>
+        let transportData = [
+            { id: 1, title: "ЛиАЗ-5292 'Городской'", price: 45000, location: "Москва, СВАО", image: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800", type: "Автобус" },
+            { id: 2, title: "Трамвай 'Витязь-М'", price: 120000, location: "Москва, ЦАО", image: "https://images.unsplash.com/photo-1556125574-d7f27ec36a06?auto=format&fit=crop&w=800", type: "Трамвай" },
+            { id: 3, title: "КАМАЗ-6282 Электробус", price: 85000, location: "Москва, ЗАО", image: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=800", type: "Электробус" }
+        ];
+
+        let favorites = [];
+        let currentFilter = 'Все';
+        let searchQuery = '';
+
+        function openCreateModal() { document.getElementById('create-modal').classList.add('active'); }
+        function closeCreateModal() { document.getElementById('create-modal').classList.remove('active'); }
+
+        function handleCreate() {
+            const title = document.getElementById('new-title').value;
+            const price = document.getElementById('new-price').value;
+            if(!title || !price) return alert('Заполните поля');
+            
+            transportData.unshift({
+                id: Date.now(),
+                title: title,
+                price: parseInt(price),
+                location: "Москва, Центр",
+                image: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800",
+                type: "Автобус"
+            });
+            
+            closeCreateModal();
+            render();
+            alert('Опубликовано!');
+        }
+
+        function toggleFavorite(id) {
+            const idx = favorites.indexOf(id);
+            if(idx > -1) favorites.splice(idx, 1);
+            else favorites.push(id);
+            render();
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+            document.getElementById('view-' + viewId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('nav-active'));
+            event.currentTarget.classList.add('nav-active');
+            render();
+        }
+
+        function render() {
+            const filtered = transportData.filter(i => {
+                const f = currentFilter === 'Все' || i.type === currentFilter;
+                const s = i.title.toLowerCase().includes(searchQuery.toLowerCase());
+                return f && s;
+            });
+
+            const mainContainer = document.getElementById('listings-container');
+            mainContainer.innerHTML = filtered.map(i => renderCard(i)).join('');
+
+            const favContainer = document.getElementById('favorites-container');
+            const favItems = transportData.filter(i => favorites.includes(i.id));
+            favContainer.innerHTML = favItems.length ? favItems.map(i => renderCard(i)).join('') : '<p class="text-center text-gray-500 py-10">Пусто</p>';
+        }
+
+        function renderCard(i) {
+            const isFav = favorites.includes(i.id);
+            return `
+                <div class="listing-card">
+                    <div class="relative h-60">
+                        <img src="${i.image}" class="w-full h-full object-cover">
+                        <div class="absolute top-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest">${i.type}</div>
+                        <div onclick="toggleFavorite(${i.id})" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/10">
+                            <i class="${isFav ? 'fas' : 'far'} fa-heart ${isFav ? 'text-accent' : 'text-white'}"></i>
+                        </div>
+                        <div class="absolute bottom-4 left-4 bg-accent px-4 py-2 rounded-xl shadow-lg">
+                            <span class="text-lg font-black">${i.price.toLocaleString()} ₽</span>
+                            <span class="text-[10px] font-bold opacity-70">/день</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="text-xl font-bold mb-1">${i.title}</h4>
+                        <div class="text-xs text-gray-500 flex items-center gap-1">
+                            <i class="fas fa-location-dot text-[10px] text-accent"></i> ${i.location}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            render();
+            document.getElementById('search-input').addEventListener('input', e => { searchQuery = e.target.value; render(); });
+            document.querySelectorAll('.category-pill').forEach(p => {
+                p.addEventListener('click', function() {
+                    document.querySelectorAll('.category-pill').forEach(x => x.classList.remove('active', 'text-white'));
+                    this.classList.add('active', 'text-white');
+                    currentFilter = this.dataset.type;
+                    render();
+                });
+            });
+        });
+    </script>
+</body>
+</html>
